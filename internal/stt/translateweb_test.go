@@ -178,3 +178,40 @@ func TestNoSeAcumulanPaginasAbiertas(t *testing.T) {
 		t.Error("cerró el inglés, que era el más reciente")
 	}
 }
+
+// Google devuelve cada oración en su propio nodo, y el espacio entre ellas
+// queda afuera: juntándolos tal cual salía "wrecked.I don't". Encontrado al
+// copiar este código a traductor (01/10/2026).
+func TestLasOracionesNoSePeganEntreSi(t *testing.T) {
+	chrome := chromeParaTraducir(t)
+
+	got, err := chrome.Translate("Hoy estoy cansado. Mañana me tomo el día.", "en")
+	if err != nil {
+		t.Fatalf("no tradujo: %v", err)
+	}
+	if !got.Web {
+		t.Fatalf("cayó al endpoint: %q", got.Text)
+	}
+	if strings.Contains(got.Text, ".T") || strings.Contains(got.Text, ".I") {
+		t.Fatalf("oraciones pegadas: %q", got.Text)
+	}
+}
+
+// Cuando la traducción depende del género, Google muestra dos, rotuladas
+// (femenino) y (masculino), sin los nodos de siempre. La página esperaba esos
+// nodos hasta agotar el tiempo y el dictado caía al endpoint, al traductor
+// viejo.
+func TestConDosTraduccionesPorGeneroDevuelveLaMasculina(t *testing.T) {
+	chrome := chromeParaTraducir(t)
+
+	got, err := chrome.Translate("Thalamic Dreamscape - Artery of Percheron Stroke in a Teenager: One Vessel, Two Thalami, and a Fractured Reality.", "es")
+	if err != nil {
+		t.Fatalf("no tradujo: %v", err)
+	}
+	if !got.Web {
+		t.Fatalf("cayó al endpoint: %q", got.Text)
+	}
+	if !strings.Contains(got.Text, "un adolescente") {
+		t.Fatalf("got %q", got.Text)
+	}
+}

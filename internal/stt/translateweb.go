@@ -40,18 +40,41 @@ func translateURL(target, ui string) string {
 		url.QueryEscape(ui) + "&tl=" + url.QueryEscape(target)
 }
 
-// La página se maneja con estas dos referencias, y son lo único frágil de todo
-// esto: el cuadro donde se escribe y el nodo donde aparece la traducción. Si
+// La página se maneja con estas referencias, y son lo único frágil de todo
+// esto: el cuadro donde se escribe y los nodos donde aparece la traducción. Si
 // Google los cambia, la traducción cae al endpoint y el usuario ve el aviso.
 const translateScript = `(async () => {
-  const texto = %s, limite = %d;
+  const texto = %s, limite = %d, juntos = %t;
   const entrada = document.querySelector('textarea');
   if (!entrada) return {error: 'no encontré el cuadro de texto de Google'};
 
   // El resultado puede venir partido en varios pedazos, uno por oración: hay
-  // que juntarlos todos o se pega media traducción.
-  const leer = () => [...document.querySelectorAll('[jsname="W297wb"]')]
-    .map(n => n.textContent).join('').trim();
+  // que juntarlos todos o se pega media traducción. El espacio que separa las
+  // oraciones queda afuera de los nodos, y juntarlos tal cual daba
+  // "wrecked.I don't".
+  const leer = () => {
+    const nodos = document.querySelectorAll('[jsname="W297wb"]');
+    if (!nodos.length) return porGenero();
+    let out = '';
+    for (const n of nodos) {
+      const p = n.textContent;
+      if (out && !juntos && !/\s$/.test(out) && !/^\s/.test(p)) out += ' ';
+      out += p;
+    }
+    return out.trim();
+  };
+
+  // Cuando la traducción depende del género, Google muestra dos, cada una en
+  // su [jsname="jqKxS"] y rotulada "(femenino)" o "(masculino)", sin los nodos
+  // de siempre. Va la masculina, que en castellano es la genérica; sin rótulo,
+  // la primera.
+  const porGenero = () => {
+    const alts = [...document.querySelectorAll('[jsname="jqKxS"]')];
+    if (!alts.length) return '';
+    const rotulo = (a) => a.parentElement ? a.parentElement.textContent.replace(a.textContent, '') : '';
+    const masc = alts.find(a => /\((masculino|masculine)\)/i.test(rotulo(a)));
+    return (masc || alts[0]).textContent.trim();
+  };
 
   // El cuadro es de un framework que escucha los eventos, no la propiedad: hay
   // que escribir el valor por el setter del prototipo y avisar con un evento,
@@ -157,6 +180,13 @@ const maxTabs = 3
 type webTab struct {
 	target cdp.Target
 	conn   *cdp.Conn
+	// lang es el idioma destino de la pestaña.
+	lang string
+}
+
+// sinEspacios son los idiomas que no separan las oraciones con espacio.
+var sinEspacios = map[string]bool{
+	"ja": true, "zh": true, "zh-CN": true, "zh-TW": true, "th": true, "lo": true, "my": true, "km": true,
 }
 
 // close suelta la pestaña y su conexión.
@@ -240,7 +270,7 @@ func (w *webTranslator) ask(tab *webTab, text string) (webAnswer, error) {
 	if limit < time.Second {
 		limit = time.Second
 	}
-	script := fmt.Sprintf(translateScript, quoted, limit.Milliseconds())
+	script := fmt.Sprintf(translateScript, quoted, limit.Milliseconds(), sinEspacios[tab.lang])
 	raw, err := tab.conn.Evaluate(script, w.timeout)
 	if err != nil {
 		return webAnswer{}, err
@@ -279,7 +309,7 @@ func (w *webTranslator) tabLocked(target string) (*webTab, error) {
 	}
 	// Al frente, porque una pestaña escondida no traduce.
 	_ = cdp.Activate(w.port, created.ID, w.timeout)
-	tab := &webTab{target: created, conn: conn}
+	tab := &webTab{target: created, conn: conn, lang: target}
 	if err := w.waitReady(tab); err != nil {
 		conn.Close()
 		_ = cdp.CloseTab(w.port, created.ID, w.timeout)
