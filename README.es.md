@@ -212,7 +212,7 @@ dictador commands --try "entre corchetes nota barra dos"
 |---|---|
 | `punto y aparte` | `.` y salta a la línea siguiente |
 | `punto y seguido` · `punto final` | `.` |
-| `coma` · `palabra coma` | `,` |
+| `coma` | `,` |
 | `punto y coma` | `;` |
 | `abre pregunta` · `signo de pregunta` | `¿` · `?` |
 | `abre admiración` · `signo de admiración` | `¡` · `!` |
@@ -239,6 +239,14 @@ texto.** Por eso existe `signo mayor` y no `mayor`, y `espacio espacio` y no
 `espacio`: "el alfajor Capitán del Espacio es muy rico" tiene que salir tal
 cual. Si alguno te molesta igual —`coma` y `barra` son palabras de todos los
 días— se apaga sin tocar código.
+
+**Y cuando querés la palabra y no el comando, decí `palabra` antes.** "venga y
+palabra coma rico" sale `venga y coma rico`, y "juan palabra punto y coma pedro"
+sale `juan punto y coma pedro`: `palabra` se come y el comando entero que sigue
+va como texto. Si lo que sigue arranca un comando sin completarlo —"palabra
+punto"— escapa esa sola palabra, y "palabra palabra" escribe `palabra`. Seguida
+de cualquier otra cosa, o al final del dictado, `palabra` es la palabra de
+siempre: "te digo una palabra linda" sale tal cual.
 
 `punto final` es la excepción que se pidió a propósito: dictando se dice mucho
 más seguido para pedir el punto que hablando para cerrar un asunto. El costo es

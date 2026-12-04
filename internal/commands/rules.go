@@ -52,17 +52,16 @@ var longestBuiltin int
 var catalog = map[string]rule{
 	// Puntuación
 	//
-	// "punto final" y "palabra coma" son las dos maneras largas de pedir lo
-	// mismo que "punto y seguido" y "coma". Están porque el que dicta las dice:
-	// "coma" es una palabra de todos los días y "punto" también, así que cuando
-	// uno quiere el signo y no la palabra tiende a alargar la frase para que se
-	// entienda. Que las dos formas anden es más barato que acordarse de cuál es
-	// la que este programa espera.
+	// "punto final" es la manera larga de pedir lo mismo que "punto y
+	// seguido". Está porque el que dicta la dice: "punto" es una palabra de
+	// todos los días, y cuando uno quiere el signo tiende a alargar la frase
+	// para que se entienda.
+	//
+	// "palabra" no está en ninguna frase: es el escape, y lo resuelve Compile.
 	"punto y aparte":  {emit: ".", tightLeft: true, keys: []string{"Return"}},
 	"punto y seguido": closing("."),
 	"punto final":     closing("."),
 	"coma":            closing(","),
-	"palabra coma":    closing(","),
 	"punto y coma":    closing(";"),
 
 	// Interrogación y admiración, que en castellano abren y cierran

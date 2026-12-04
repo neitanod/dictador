@@ -76,27 +76,30 @@ func TestEntriesMezclaLosTuyos(t *testing.T) {
 	}
 }
 
-// Las maneras largas de pedir el punto y la coma vienen de fábrica: son las
-// que uno dice cuando quiere el signo y no la palabra.
-func TestPuntoFinalYPalabraComaSonDeFabrica(t *testing.T) {
+// La manera larga de pedir el punto viene de fábrica: es la que uno dice
+// cuando quiere el signo y no la palabra. "palabra coma" ya no es un comando:
+// "palabra" es el escape, y escribe "coma".
+func TestPuntoFinalEsDeFabricaYPalabraComaNo(t *testing.T) {
 	opts := Options{Enabled: true}
 	if got := Compile("el deploy salió bien punto final", opts).Text(); got != "el deploy salió bien." {
 		t.Fatalf("esperaba \"el deploy salió bien.\", vino %q", got)
 	}
-	if got := Compile("dale palabra coma después vemos", opts).Text(); got != "dale, después vemos" {
-		t.Fatalf("esperaba \"dale, después vemos\", vino %q", got)
+	if got := Compile("dale palabra coma después vemos", opts).Text(); got != "dale coma después vemos" {
+		t.Fatalf("esperaba \"dale coma después vemos\", vino %q", got)
 	}
 
 	entries := Entries(opts)
-	for _, key := range []string{"punto final", "palabra coma"} {
-		e := find(t, entries, key)
-		if !e.Builtin || e.Changed {
-			t.Fatalf("%q tiene que venir de fábrica y sin tocar: %+v", key, e)
+	if e := find(t, entries, "punto final"); !e.Builtin || e.Changed {
+		t.Fatalf("\"punto final\" tiene que venir de fábrica y sin tocar: %+v", e)
+	}
+	for _, e := range entries {
+		if e.Key == "palabra coma" {
+			t.Fatalf("\"palabra coma\" no tiene que estar entre los comandos: %+v", e)
 		}
 	}
 
 	// La frase más larga sigue ganando: "punto final" no puede comerse el
-	// "punto" de "punto y coma", ni "coma" el de "palabra coma".
+	// "punto" de "punto y coma".
 	if got := Compile("uno punto y coma dos", opts).Text(); got != "uno; dos" {
 		t.Fatalf("esperaba \"uno; dos\", vino %q", got)
 	}

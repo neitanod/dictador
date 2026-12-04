@@ -199,6 +199,14 @@ func CompileWith(text string, opts Options, marks []Mark) Plan {
 			matched = true
 		}
 		if !matched {
+			if n := escaped(norms, i, rules, longest); n > 0 {
+				// "palabra" se come y lo que sigue va como texto.
+				for _, w := range words[i+1 : i+1+n] {
+					b.word(w)
+				}
+				i += 1 + n
+				continue
+			}
 			b.word(words[i])
 			i++
 		}
@@ -364,4 +372,40 @@ func normalize(word string) string {
 	return strings.TrimFunc(word, func(r rune) bool {
 		return unicode.IsPunct(r) || unicode.IsSymbol(r) || unicode.IsSpace(r)
 	})
+}
+
+// escapeWord es la palabra que se dice antes de un comando para que se
+// escriba tal cual en vez de ejecutarse: "palabra coma" escribe "coma".
+const escapeWord = "palabra"
+
+// escaped dice cuántas palabras escapa el "palabra" que está en i, o 0 si ahí
+// no hay escape.
+//
+// Escapa el comando entero que sigue, el más largo: "palabra punto y coma"
+// escribe "punto y coma". Si lo que sigue no es un comando completo pero es
+// una palabra con la que arranca alguno —"punto"— o es otro "palabra", escapa
+// esa sola, así "palabra palabra" escribe "palabra". Cualquier otra cosa, o
+// nada, deja a "palabra" como palabra: "una palabra linda" sale tal cual.
+func escaped(norms []string, i int, rules map[string]rule, longest int) int {
+	if norms[i] != escapeWord || i+1 >= len(norms) {
+		return 0
+	}
+	next := i + 1
+	for n := longest; n >= 1; n-- {
+		if next+n > len(norms) {
+			continue
+		}
+		if _, ok := rules[strings.Join(norms[next:next+n], " ")]; ok {
+			return n
+		}
+	}
+	if norms[next] == escapeWord {
+		return 1
+	}
+	for phrase := range rules {
+		if first, _, _ := strings.Cut(phrase, " "); first == norms[next] {
+			return 1
+		}
+	}
+	return 0
 }

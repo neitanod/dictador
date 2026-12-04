@@ -220,7 +220,7 @@ dictador commands --try "entre corchetes nota barra dos"
 |---|---|
 | `punto y aparte` | `.` and a new line |
 | `punto y seguido` · `punto final` | `.` |
-| `coma` · `palabra coma` | `,` |
+| `coma` | `,` |
 | `punto y coma` | `;` |
 | `abre pregunta` · `signo de pregunta` | `¿` · `?` |
 | `abre admiración` · `signo de admiración` | `¡` · `!` |
@@ -247,6 +247,15 @@ That's why `signo mayor` exists and `mayor` doesn't, and `espacio espacio` does
 and `espacio` doesn't: "el alfajor Capitán del Espacio es muy rico" has to come
 out untouched. If one still gets in your way — `coma` and `barra` are everyday
 words — you can turn it off without touching code.
+
+**And when you want the word and not the command, say `palabra` first.**
+"venga y palabra coma rico" comes out as `venga y coma rico`, and "juan palabra
+punto y coma pedro" as `juan punto y coma pedro`: `palabra` is swallowed and the
+whole command after it goes in as text. If what follows starts a command
+without completing it —"palabra punto"— just that one word is escaped, and
+"palabra palabra" writes `palabra`. Followed by anything else, or at the end of
+the dictation, `palabra` is just the word: "te digo una palabra linda" comes
+out untouched.
 
 `punto final` is the exception, and it was asked for on purpose: dictating, it
 comes up far more often as a request for a period than as a way to close a

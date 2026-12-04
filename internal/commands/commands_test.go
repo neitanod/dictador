@@ -336,3 +336,44 @@ func TestBorrarLaPalabraDespuésDelPuntoMantieneLaMayúscula(t *testing.T) {
 		t.Errorf("quedó %q", got)
 	}
 }
+
+// "palabra" antes de un comando lo escribe como texto. Es la tabla del pedido,
+// fila por fila.
+func TestPalabraEscapaElComandoQueSigue(t *testing.T) {
+	cases := []struct{ said, want string }{
+		{"juan punto y coma pedro", "juan; pedro"},
+		{"juan palabra punto y coma pedro", "juan punto y coma pedro"},
+		{"te digo la palabra coma", "te digo la coma"},
+		{"te digo esta palabra", "te digo esta palabra"},
+		{"te digo una palabra linda", "te digo una palabra linda"},
+		{"venga y coma rico en este lugar", "venga y, rico en este lugar"},
+		{"venga y palabra coma rico en este lugar", "venga y coma rico en este lugar"},
+		{"palabra coma palabra punto palabra palabra", "coma punto palabra"},
+		{"te doy mi palabra palabra coma mañana voy", "te doy mi palabra, mañana voy"},
+	}
+	for _, c := range cases {
+		if got := plain(t, c.said); got != c.want {
+			t.Errorf("%q → %q, quería %q", c.said, got, c.want)
+		}
+	}
+}
+
+// El escape también vale para los comandos que mandan teclas o borran, y para
+// los que agregó el usuario.
+func TestPalabraEscapaTeclasYComandosPropios(t *testing.T) {
+	if got := plain(t, "apretá palabra enter"); got != "apretá enter" {
+		t.Errorf("quedó %q", got)
+	}
+	if got := plain(t, "dijo palabra borrá eso"); got != "dijo borrá eso" {
+		t.Errorf("quedó %q", got)
+	}
+	opts := Options{Enabled: true, Replacements: map[string]string{"flecha": "→"}}
+	if got := Compile("una palabra flecha", opts).Text(); got != "una flecha" {
+		t.Errorf("quedó %q", got)
+	}
+	// Un comando apagado ya no es comando: no hay nada que escapar.
+	opts = Options{Enabled: true, Replacements: map[string]string{"coma": ""}}
+	if got := Compile("la palabra coma", opts).Text(); got != "la palabra coma" {
+		t.Errorf("quedó %q", got)
+	}
+}
