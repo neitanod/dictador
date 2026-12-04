@@ -237,6 +237,11 @@ Spacing sorts itself out: the comma sticks to the word before it, the `¿` to th
 word after it, and the slash to both — which is what turns "config barra
 dictador" into a path instead of three words.
 
+After a period, a `?` or a `!` the next sentence starts with a capital letter,
+also when you pressed the period key: "listo punto y seguido mañana sigo"
+comes out as `listo. Mañana sigo`. It works within one dictation; the first
+letter of a new dictation is up to the ↑ arrow.
+
 **A command is a phrase you only say when you're talking about editing text.**
 That's why `signo mayor` exists and `mayor` doesn't, and `espacio espacio` does
 and `espacio` doesn't: "el alfajor Capitán del Espacio es muy rico" has to come

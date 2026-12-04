@@ -189,7 +189,8 @@ wait "$STUB_PID" 2>/dev/null
 
 DICTADO="abre pregunta salio bien signo de pregunta punto y aparte entre corchetes nota"
 ESCRITO="¿salio bien?
-[nota]" # el punto de "punto y aparte" no se repite sobre el signo que cierra
+[Nota]" # el punto de "punto y aparte" no se repite sobre el signo que cierra,
+# y la oración nueva arranca con mayúscula
 
 python3 "$ROOT/tests/stub-whisper-server.py" "$PORT" "$DICTADO" &
 STUB_PID=$!

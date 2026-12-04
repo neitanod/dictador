@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/neitanod/dictador/internal/config"
 )
@@ -213,6 +214,19 @@ type builder struct {
 	fresh bool
 	// tight dice que lo último escrito se pega a lo que venga ("¿", "/").
 	tight bool
+	// capNext dice que la oración anterior se cerró con un punto, un "?" o un
+	// "!": la próxima palabra arranca con mayúscula. Sobrevive a los signos que
+	// abren, así "punto y seguido abre pregunta cómo" sale "¿Cómo".
+	capNext bool
+}
+
+// sentenceEnd son los signos que cierran una oración.
+const sentenceEnd = ".?!…"
+
+// endsSentence dice si el texto termina cerrando una oración.
+func endsSentence(text string) bool {
+	runes := []rune(text)
+	return len(runes) > 0 && strings.ContainsRune(sentenceEnd, runes[len(runes)-1])
 }
 
 func (b *builder) plan() Plan { return Plan{Steps: b.steps} }
@@ -248,8 +262,22 @@ func (b *builder) word(w string) {
 	if len(b.steps) > 0 && !b.fresh && !b.tight {
 		b.writeText(" ")
 	}
+	if b.capNext {
+		w = capitalize(w)
+		b.capNext = false
+	}
 	b.writeText(w)
 	b.fresh, b.tight = false, false
+}
+
+// capitalize pone en mayúscula la primera letra de la palabra.
+func capitalize(w string) string {
+	for at, r := range w {
+		if unicode.IsLetter(r) {
+			return w[:at] + string(unicode.ToUpper(r)) + w[at+utf8.RuneLen(r):]
+		}
+	}
+	return w
 }
 
 func (b *builder) apply(r rule) {
@@ -262,10 +290,15 @@ func (b *builder) apply(r rule) {
 		return
 	}
 	emit := r.emit
+	// Un signo que cierra la oración pide mayúscula para lo que sigue, aunque
+	// abajo no se escriba por estar repetido.
+	if endsSentence(emit) {
+		b.capNext = true
+	}
 	// "signo de pregunta punto y aparte" no puede escribir "?.": el punto ya
 	// está puesto por el signo que cierra, y lo único que falta es la línea
 	// nueva.
-	if emit == "." && strings.ContainsRune(".?!…", b.lastRune()) {
+	if emit == "." && strings.ContainsRune(sentenceEnd, b.lastRune()) {
 		emit = ""
 	}
 	if emit != "" {
@@ -296,6 +329,9 @@ func (b *builder) deleteWord() {
 	}
 	b.fresh = len(b.steps) == 0 || b.steps[len(b.steps)-1].Key != ""
 	b.tight = false
+	// Si lo que quedó al final cierra una oración, la palabra que venga
+	// arranca con mayúscula; si la borrada era la que seguía a un punto, ya no.
+	b.capNext = endsSentence(strings.TrimRight(b.plan().Text(), " "))
 }
 
 // deleteAll tira todo lo dictado hasta acá.
@@ -308,7 +344,7 @@ func (b *builder) deleteAll() {
 		return
 	}
 	b.steps = nil
-	b.fresh, b.tight = true, false
+	b.fresh, b.tight, b.capNext = true, false, false
 }
 
 // tildes es lo que hay que sacar para que "guión" y "guion" sean la misma orden.

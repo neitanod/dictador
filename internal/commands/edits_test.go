@@ -125,3 +125,14 @@ func TestSinPalabrasContadasElSignoVaEnLaProporciónDelReloj(t *testing.T) {
 		}
 	}
 }
+
+func TestElPuntoTocadoTambiénPideMayúscula(t *testing.T) {
+	got := withMarks("listo mañana sigo", true, Mark{After: 1, Text: "."})
+	if got != "listo. Mañana sigo" {
+		t.Errorf("quedó %q", got)
+	}
+	got = withMarks("listo mañana sigo", false, Mark{After: 1, Text: "."})
+	if got != "listo. Mañana sigo" {
+		t.Errorf("con los comandos apagados quedó %q", got)
+	}
+}

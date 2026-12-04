@@ -229,6 +229,11 @@ Los espacios se acomodan solos: la coma se pega a la palabra de atrás, el `¿` 
 la de adelante, y la barra a las dos, que es lo que hace que "config barra
 dictador" salga como una ruta y no como tres palabras.
 
+Después de un punto, un `?` o un `!` la oración siguiente arranca con
+mayúscula, también cuando el punto lo tocaste con la tecla: "listo punto y
+seguido mañana sigo" sale `listo. Mañana sigo`. Vale dentro de un mismo
+dictado; la primera letra de un dictado nuevo la decide la flecha ↑.
+
 **Un comando es una frase que sólo se dice cuando estás hablando de editar
 texto.** Por eso existe `signo mayor` y no `mayor`, y `espacio espacio` y no
 `espacio`: "el alfajor Capitán del Espacio es muy rico" tiene que salir tal

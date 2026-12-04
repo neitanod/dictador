@@ -28,7 +28,7 @@ func TestPuntuaciónSePegaALaPalabraAnterior(t *testing.T) {
 		"hola coma qué tal":                   "hola, qué tal",
 		"listo punto y coma seguimos":         "listo; seguimos",
 		"vino coma vio coma venció":           "vino, vio, venció",
-		"terminá eso punto y seguido gracias": "terminá eso. gracias",
+		"terminá eso punto y seguido gracias": "terminá eso. Gracias",
 	}
 	for said, want := range cases {
 		if got := plain(t, said); got != want {
@@ -117,7 +117,7 @@ func TestEnterYTabSonTeclasDeVerdad(t *testing.T) {
 
 func TestPuntoYAparteEsPuntoMásSaltoDeLínea(t *testing.T) {
 	assertSteps(t, Compile("listo punto y aparte seguimos", Options{Enabled: true}), []Step{
-		{Text: "listo."}, {Key: "Return"}, {Text: "seguimos"},
+		{Text: "listo."}, {Key: "Return"}, {Text: "Seguimos"},
 	})
 }
 
@@ -125,13 +125,13 @@ func TestElPuntoNoSeRepiteSobreOtroSigno(t *testing.T) {
 	// El signo que cierra ya puso el punto: "punto y aparte" sólo tiene que
 	// bajar de renglón.
 	assertSteps(t, Compile("listo signo de pregunta punto y aparte seguimos", Options{Enabled: true}), []Step{
-		{Text: "listo?"}, {Key: "Return"}, {Text: "seguimos"},
+		{Text: "listo?"}, {Key: "Return"}, {Text: "Seguimos"},
 	})
-	if got := plain(t, "genial signo de admiración punto y seguido dale"); got != "genial! dale" {
+	if got := plain(t, "genial signo de admiración punto y seguido dale"); got != "genial! Dale" {
 		t.Errorf("quedó %q", got)
 	}
 	// Y el motor de voz que ya puntuó tampoco tiene que terminar en "..".
-	if got := plain(t, "listo. punto y seguido dale"); got != "listo. dale" {
+	if got := plain(t, "listo. punto y seguido dale"); got != "listo. Dale" {
 		t.Errorf("quedó %q", got)
 	}
 }
@@ -307,5 +307,32 @@ func assertSteps(t *testing.T, plan Plan, want []Step) {
 		if plan.Steps[i] != want[i] {
 			t.Errorf("paso %d: %v, quería %v", i, plan.Steps[i], want[i])
 		}
+	}
+}
+
+// Después de un punto, un "?" o un "!", la oración que sigue arranca con
+// mayúscula.
+func TestDespuésDeCerrarUnaOraciónLaSiguienteArrancaConMayúscula(t *testing.T) {
+	cases := map[string]string{
+		"listo punto y seguido mañana sigo":                                "listo. Mañana sigo",
+		"listo punto final":                                                "listo.",
+		"salió signo de pregunta éxito":                                    "salió? Éxito",
+		"bárbaro signo de admiración nos vemos":                            "bárbaro! Nos vemos",
+		"listo punto y seguido abre pregunta cómo andás signo de pregunta": "listo. ¿Cómo andás?",
+		"hola coma qué tal":                                                "hola, qué tal",
+	}
+	for said, want := range cases {
+		if got := plain(t, said); got != want {
+			t.Errorf("%q → %q, quería %q", said, got, want)
+		}
+	}
+}
+
+func TestBorrarLaPalabraDespuésDelPuntoMantieneLaMayúscula(t *testing.T) {
+	if got := plain(t, "listo punto y seguido mañana borrar palabra hoy"); got != "listo. Hoy" {
+		t.Errorf("quedó %q", got)
+	}
+	if got := plain(t, "listo punto y seguido borrá eso hoy"); got != "hoy" {
+		t.Errorf("quedó %q", got)
 	}
 }
