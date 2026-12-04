@@ -259,6 +259,35 @@ lo escribió el dictado, y no es suyo para borrarlo. "borrar palabra" es la úni
 excepción — si todavía no dictaste ninguna, manda `Ctrl+Backspace`, que es lo
 que hace falta para corregir la palabra anterior.
 
+### Corregir con el teclado mientras hablás
+
+Algunas cosas salen más rápido con un dedo que con la voz. Mientras grabás, con
+la tecla del dictado apretada, estas cinco teclas corrigen el texto y no le
+llegan a la ventana de atrás:
+
+| tecla | qué hace |
+|---|---|
+| `↑` | el dictado arranca con mayúscula, como el principio de una oración |
+| `↓` | el dictado arranca con minúscula, para seguir una oración empezada |
+| `,` · `.` | mete la coma o el punto después de la última palabra que dijiste |
+| barra espaciadora | mete un espacio ahí mismo |
+
+Entre las dos flechas gana la última que tocaste; si no tocás ninguna, la
+primera letra queda como la escribió el motor. La ventanita las muestra ya
+aplicadas.
+
+La coma y el punto se ubican contando las palabras que el motor llevaba
+escuchadas cuando tocaste la tecla. Con `chrome` el texto en vivo va casi al
+ritmo de la voz y el signo cae donde lo pensaste; con `faster-whisper` el texto
+en vivo atrasa cerca de un segundo y el signo puede caer una o dos palabras
+antes.
+
+El espacio suma uno a los que ya habría: al principio separa el dictado de la
+palabra que ya tenías escrita, y entre dos palabras deja dos.
+
+En los primeros 180 ms, antes de que arranque la grabación, estas teclas siguen
+siendo teclas comunes, y tocarlas cancela como cualquier otra.
+
 ## Traducción instantánea
 
 Mientras hablás, tocá una letra y lo que dijiste se pega traducido. La `e` lo

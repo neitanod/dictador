@@ -170,6 +170,12 @@ type Listener struct {
 	ultimo  LanguageKey
 	grabbed []int
 	hints   chan LanguageKey
+
+	// Las teclas de edición: qué keycode es cuál, si están agarradas ahora
+	// —sólo mientras se graba— y el canal por donde se avisan.
+	editCodes map[int]EditKey
+	editing   bool
+	edits     chan EditKey
 }
 
 // NewListener abre la conexión, valida la tecla y deja todo listo para Run.
@@ -218,6 +224,9 @@ func NewListener(keySpec string) (*Listener, error) {
 		tracker: tracker,
 		langs:   tracker.keys,
 		hints:   make(chan LanguageKey, 8),
+
+		editCodes: resolveEditKeys(keymap),
+		edits:     make(chan EditKey, 16),
 	}, nil
 }
 
@@ -333,6 +342,10 @@ func (l *Listener) handle(raw RawKeyEvent) {
 	isTrigger := l.combo.Trigger[raw.Keycode]
 	isMod := !isTrigger && l.combo.All[raw.Keycode]
 	isLanguage := !isTrigger && !isMod && l.trackLanguage(raw)
+	edit, isEdit := EditKey(0), false
+	if !isTrigger && !isMod && !isLanguage {
+		edit, isEdit = l.editKey(raw.Keycode)
+	}
 
 	if raw.Evtype == xiRawKeyPress {
 		switch {
@@ -343,6 +356,16 @@ func (l *Listener) handle(raw RawKeyEvent) {
 		case isLanguage:
 			// Elegir el idioma no cancela el dictado ni cuenta como "otra
 			// tecla": es parte de dictar.
+		case isEdit:
+			// Igual que el idioma, corregir mientras hablás es parte de
+			// dictar. La repetición de una tecla hundida no cuenta: dejar el
+			// dedo en la coma no tiene que llenar el texto de comas.
+			if !raw.Repeat() {
+				select {
+				case l.edits <- edit:
+				default:
+				}
+			}
 		case isTrigger:
 			l.triggerDown = true
 			// X repite el press mientras la tecla está hundida.

@@ -267,6 +267,34 @@ written by the dictation, and it isn't its to delete. "borrar palabra" is the on
 exception — with nothing dictated yet it sends `Ctrl+Backspace`, which is what
 fixing the previous word needs.
 
+### Fixing it from the keyboard while you talk
+
+Some things are faster with a finger than with your voice. While recording,
+with the dictation key held, these five keys fix the text and never reach the
+window behind:
+
+| key | what it does |
+|---|---|
+| `↑` | the dictation starts with a capital letter, like the start of a sentence |
+| `↓` | the dictation starts lowercase, to continue a sentence already begun |
+| `,` · `.` | puts the comma or the period after the last word you said |
+| space bar | puts a space right there |
+
+Between the two arrows, the last one you pressed wins; press neither and the
+first letter stays as the engine wrote it. The little window shows them
+already applied.
+
+The comma and the period are placed by counting the words the engine had heard
+when you pressed the key. With `chrome` the live text keeps pace with your
+voice and the sign lands where you meant it; with `faster-whisper` the live
+text lags about a second behind and the sign can land one or two words early.
+
+The space adds one to whatever would be there: at the start it separates the
+dictation from the word you already had, and between two words it leaves two.
+
+During the first 180 ms, before recording starts, these keys are still plain
+keys, and pressing one cancels like any other.
+
 ## Instant translation
 
 While you talk, tap a letter and what you said gets pasted translated. `e` makes

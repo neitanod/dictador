@@ -297,7 +297,7 @@ func (m *motorDeMentira) Translate(text, target string) (stt.Translation, error)
 func TestLosComandosHabladosCorrenAntesDeTraducir(t *testing.T) {
 	motor := &motorDeMentira{dice: "hola coma cómo andás", traduce: "hi, how are you"}
 
-	res := dictate(motor, nil, true, "en", config.Defaults(), func(string) {})
+	res := dictate(motor, nil, true, "en", config.Defaults(), commands.Edits{}, func(string) {})
 
 	if motor.recibió != "hola, cómo andás" {
 		t.Fatalf("al traductor le llegó %q", motor.recibió)
@@ -314,7 +314,7 @@ func TestLosComandosHabladosCorrenAntesDeTraducir(t *testing.T) {
 func TestSinIdiomaNoSeLlamaAlTraductor(t *testing.T) {
 	motor := &motorDeMentira{dice: "hola mundo"}
 
-	res := dictate(motor, nil, true, "", config.Defaults(), func(string) {})
+	res := dictate(motor, nil, true, "", config.Defaults(), commands.Edits{}, func(string) {})
 
 	if motor.traducido {
 		t.Error("se llamó al traductor sin que nadie lo pidiera")
@@ -327,7 +327,7 @@ func TestSinIdiomaNoSeLlamaAlTraductor(t *testing.T) {
 func TestUnTraductorCaídoDevuelveElDictadoConElAviso(t *testing.T) {
 	motor := &motorDeMentira{dice: "hola mundo", falla: errors.New("no hay internet")}
 
-	res := dictate(motor, nil, true, "en", config.Defaults(), func(string) {})
+	res := dictate(motor, nil, true, "en", config.Defaults(), commands.Edits{}, func(string) {})
 
 	last := res[len(res)-1]
 	if last.text != "hola mundo" || last.language != "" {
@@ -343,7 +343,7 @@ func TestUnTraductorCaídoDevuelveElDictadoConElAviso(t *testing.T) {
 func TestUnDictadoVacíoNoSeTraduce(t *testing.T) {
 	motor := &motorDeMentira{dice: "   "}
 
-	dictate(motor, nil, true, "en", config.Defaults(), func(string) {})
+	dictate(motor, nil, true, "en", config.Defaults(), commands.Edits{}, func(string) {})
 
 	if motor.traducido {
 		t.Error("se mandó a traducir un dictado vacío")

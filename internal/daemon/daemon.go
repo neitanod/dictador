@@ -85,6 +85,10 @@ type result struct {
 	// warn es un problema que no impide entregar el dictado: la traducción que
 	// no salió, con el texto original listo para pegar igual.
 	warn string
+	// edits son las teclas que tocaste mientras dictabas, congeladas al
+	// soltar: viajan con el resultado para que la entrega no lea las del
+	// dictado siguiente.
+	edits commands.Edits
 }
 
 // Daemon es la app corriendo.
@@ -111,6 +115,13 @@ type Daemon struct {
 	// El texto en vivo se pide con este ticker, que sólo corre mientras grabás.
 	partialTicker *time.Ticker
 	partialEvery  time.Duration
+	// lastPartial es el último texto en vivo tal como lo dio el motor, sin
+	// comandos aplicados: es contra lo que se cuentan las palabras cuando
+	// tocás una coma.
+	lastPartial string
+
+	// edits son las flechas y los signos tocados durante la grabación en curso.
+	edits commands.Edits
 
 	// El config.toml se puede editar a mano mientras esto anda, así que se lo
 	// mira. reloadPending es un cambio visto en medio de un dictado, que espera
@@ -241,6 +252,7 @@ func (d *Daemon) watchLanguageKeys() {
 func (d *Daemon) ungrabLanguageKeys() {
 	if d.listener != nil {
 		d.listener.UngrabLanguageKeys()
+		d.listener.UngrabEditKeys()
 	}
 }
 
@@ -366,6 +378,9 @@ func (d *Daemon) Run() error {
 				armTimer = nil
 				d.onEscape()
 			}
+
+		case key := <-d.listener.Edits():
+			d.onEdit(key)
 
 		case hint := <-d.listener.Hints():
 			// Apretaste (o soltaste) una letra de idioma mientras hablás: la
@@ -590,6 +605,8 @@ func (d *Daemon) startRecording() {
 	}
 	d.state = recording
 	d.generation++
+	d.edits = commands.Edits{}
+	d.lastPartial = ""
 
 	hint := "Escuchando…"
 	if !d.modelReady {
@@ -602,6 +619,13 @@ func (d *Daemon) startRecording() {
 	if d.translationEnabled() && d.listener != nil {
 		if err := d.listener.GrabLanguageKeys(); err != nil {
 			d.log("no pude agarrar las teclas de idioma: " + err.Error())
+		}
+	}
+	// Las flechas, la coma, el punto y el espacio también: tocarlas corrige
+	// el dictado y no tiene que escribir nada en la app de atrás.
+	if d.listener != nil {
+		if err := d.listener.GrabEditKeys(); err != nil {
+			d.log("no pude agarrar las teclas de edición: " + err.Error())
 		}
 	}
 
@@ -672,7 +696,64 @@ func (d *Daemon) applyPartial(text string, gen int) {
 	if gen != d.generation || d.state != recording || text == "" {
 		return
 	}
-	d.ui.SetPartial(Preview(text, d.cfg))
+	d.lastPartial = text
+	d.ui.SetPartial(PreviewWith(text, d.cfg, d.editsAt(d.recordedSeconds())))
+}
+
+// onEdit anota una tecla de edición tocada mientras grabás y la muestra ya
+// aplicada en la ventanita.
+func (d *Daemon) onEdit(key x11.EditKey) {
+	if d.state != recording {
+		return
+	}
+	// Con un motor vivo se mira lo que lleva escuchado en este instante, que
+	// es más nuevo que el último parcial dibujado.
+	if live, ok := d.engine.(stt.LiveEngine); ok {
+		if text := live.PartialText(); text != "" {
+			d.lastPartial = text
+		}
+	}
+	switch key {
+	case x11.EditUpper:
+		d.edits.Case = commands.CaseUpper
+	case x11.EditLower:
+		d.edits.Case = commands.CaseLower
+	default:
+		mark := commands.Mark{After: len(strings.Fields(d.lastPartial)), Text: key.Text()}
+		if d.lastPartial == "" && d.recorder != nil {
+			// Sin texto en vivo no hay palabras para contar: se anota el
+			// segundo de la grabación, y editsAt lo vuelve proporción.
+			mark.Timed, mark.Fraction = true, d.recorder.Seconds()
+		}
+		d.edits.Marks = append(d.edits.Marks, mark)
+	}
+	d.ui.SetPartial(PreviewWith(d.lastPartial, d.cfg, d.editsAt(d.recordedSeconds())))
+}
+
+// recordedSeconds es cuánto lleva grabado el dictado en curso.
+func (d *Daemon) recordedSeconds() float64 {
+	if d.recorder == nil {
+		return 0
+	}
+	return d.recorder.Seconds()
+}
+
+// editsAt devuelve las teclas tocadas con los signos ubicados por reloj
+// pasados a proporción de una grabación de total segundos. Mientras grabás,
+// total es lo que va grabado; al soltar, la grabación entera.
+func (d *Daemon) editsAt(total float64) commands.Edits {
+	out := commands.Edits{Case: d.edits.Case}
+	for _, m := range d.edits.Marks {
+		if m.Timed {
+			if total > 0 {
+				m.Fraction /= total
+			} else {
+				m.Fraction = 1
+			}
+		}
+		out.Marks = append(out.Marks, m)
+	}
+	return out
 }
 
 // Preview es cómo se ve el dictado mientras hablás.
@@ -686,7 +767,14 @@ func (d *Daemon) applyPartial(text string, gen int) {
 // afuera a propósito: el parcial todavía está creciendo, y el punto de ahora no
 // es el final de nada.
 func Preview(text string, cfg config.Config) string {
-	return commands.Compile(text, commands.OptionsFrom(cfg)).Text()
+	return PreviewWith(text, cfg, commands.Edits{})
+}
+
+// PreviewWith es Preview con las teclas que llevás tocadas.
+func PreviewWith(text string, cfg config.Config, edits commands.Edits) string {
+	plan := commands.CompileWith(text, commands.OptionsFrom(cfg), edits.Marks)
+	plan.SetCase(edits.Case)
+	return plan.Text()
 }
 
 // ---- cierre del dictado ---------------------------------------------------
@@ -755,9 +843,11 @@ func (d *Daemon) finish() {
 	}
 	ready := d.modelReady
 	cfg := d.cfg
+	edits := d.editsAt(seconds)
 	go func() {
-		for _, res := range dictate(engine, samples, ready, language, cfg, d.log) {
+		for _, res := range dictate(engine, samples, ready, language, cfg, edits, d.log) {
 			res.gen = gen
+			res.edits = edits
 			d.results <- res
 		}
 	}()
@@ -769,7 +859,7 @@ func (d *Daemon) finish() {
 // Está afuera del daemon para poder probar la regla que decide el resultado sin
 // micrófono ni servidor X: los comandos hablados corren antes de traducir.
 func dictate(engine stt.Engine, samples []float32, ready bool, language string,
-	cfg config.Config, log func(string)) []result {
+	cfg config.Config, edits commands.Edits, log func(string)) []result {
 	started := time.Now()
 	if !ready {
 		if err := engine.Load(); err != nil {
@@ -786,8 +876,10 @@ func dictate(engine stt.Engine, samples []float32, ready bool, language string,
 	}
 	// Los comandos hablados se aplican ANTES de traducir: se dicen en
 	// castellano, y mandarle "coma" al traductor devuelve la palabra "comma" en
-	// vez del signo.
-	spoken := commands.Compile(text, commands.OptionsFrom(cfg)).Text()
+	// vez del signo. Las comas tocadas en el teclado también: están puestas
+	// contra las palabras en castellano, y después de traducir ya no hay cómo
+	// saber dónde caían.
+	spoken := commands.CompileWith(text, commands.OptionsFrom(cfg), edits.Marks).Text()
 	if strings.TrimSpace(spoken) == "" {
 		return []result{{text: text}}
 	}
@@ -859,9 +951,10 @@ func (d *Daemon) onResult(res result) {
 
 // deliver hace con el texto lo que diga [action].
 func (d *Daemon) deliver(res result) {
-	plan := Prepare(res.text, d.cfg)
+	plan := PrepareWith(res.text, d.cfg, res.edits)
 	if res.language != "" {
 		plan = PrepareTranslated(res.text, d.cfg)
+		plan.SetCase(res.edits.Case)
 	}
 	if plan.Text() == "" {
 		d.ui.SetDone("", "No se entendió nada", 1600*time.Millisecond)
@@ -1073,10 +1166,16 @@ func (d *Daemon) paste(plan commands.Plan, action string) error {
 // Prepare arma el plan del dictado: comandos hablados primero, retoques finales
 // después.
 func Prepare(text string, cfg config.Config) commands.Plan {
-	plan := commands.Compile(text, commands.OptionsFrom(cfg))
+	return PrepareWith(text, cfg, commands.Edits{})
+}
+
+// PrepareWith es Prepare con las teclas que tocaste mientras dictabas.
+func PrepareWith(text string, cfg config.Config, edits commands.Edits) commands.Plan {
+	plan := commands.CompileWith(text, commands.OptionsFrom(cfg), edits.Marks)
 	if plan.Empty() {
 		return plan
 	}
+	plan.SetCase(edits.Case)
 	if cfg.Action.StripFinalPeriod {
 		plan.StripFinalPeriod()
 	}

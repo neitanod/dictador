@@ -11,6 +11,7 @@
 package commands
 
 import (
+	"sort"
 	"strings"
 	"unicode"
 
@@ -131,12 +132,41 @@ func OptionsFrom(cfg config.Config) Options {
 // Con los comandos apagados sigue haciendo una cosa: normalizar los espacios,
 // que es lo que el postproceso hacía desde siempre.
 func Compile(text string, opts Options) Plan {
+	return CompileWith(text, opts, nil)
+}
+
+// CompileWith es Compile con los signos que tocaste en el teclado mientras
+// dictabas, cada uno metido después de la palabra que le toca.
+//
+// Un signo que cae en el medio de un comando de varias palabras —tocaste la
+// coma justo mientras decías "punto y aparte"— va después del comando entero:
+// partirlo escribiría las palabras sueltas en vez del signo que pediste.
+func CompileWith(text string, opts Options, marks []Mark) Plan {
 	words := strings.Fields(text)
+	// El texto en vivo a veces retrocede —el motor junta dos palabras en una—
+	// y un signo tocado después puede traer un número menor. Se ordenan por
+	// lugar y, a igual lugar, en el orden en que los tocaste.
+	placed := make([]Mark, len(marks))
+	for i, m := range marks {
+		placed[i] = Mark{After: m.place(len(words)), Text: m.Text}
+	}
+	marks = placed
+	sort.SliceStable(marks, func(i, j int) bool { return marks[i].After < marks[j].After })
 	var b builder
+	next := 0
+	// flush escribe los signos que tocaste antes de la palabra i.
+	flush := func(i int) {
+		for next < len(marks) && marks[next].After <= i {
+			b.mark(marks[next])
+			next++
+		}
+	}
 	if !opts.Enabled {
-		for _, w := range words {
+		for i, w := range words {
+			flush(i)
 			b.word(w)
 		}
+		flush(1 << 30)
 		return b.plan()
 	}
 
@@ -147,6 +177,7 @@ func Compile(text string, opts Options) Plan {
 	}
 
 	for i := 0; i < len(words); {
+		flush(i)
 		// Gana la frase más larga: si no, "punto y coma" se comería en "punto"
 		// y "guión bajo" en "guión".
 		matched := false
@@ -171,6 +202,7 @@ func Compile(text string, opts Options) Plan {
 			i++
 		}
 	}
+	flush(1 << 30)
 	return b.plan()
 }
 
