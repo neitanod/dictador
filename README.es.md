@@ -118,6 +118,20 @@ dictador config set hotkey.cancel_on_other_key false
 | `clipboard` | lo deja en el portapapeles y nada más |
 | `keep_open` | lo copia y deja la ventanita abierta para que lo leas |
 
+Pegar es copiar y mandar `Ctrl+V`, así que de fábrica el dictado queda además
+en el portapapeles. Si preferís que no te pise lo que tenías copiado, destildá
+*Dejar el dictado en el portapapeles* en la configuración, o:
+
+```bash
+dictador config set action.keep_in_clipboard false
+```
+
+Ahí el portapapeles se presta: el dictador guarda lo que había, pega, y cuando
+la ventana ya se llevó el texto le devuelve lo de antes. Si lo que tenías
+copiado no es texto —una imagen, por ejemplo— no hay cómo guardarlo, y entonces
+el dictado se teclea letra por letra en vez de pegarse, para no perderlo.
+`PRIMARY`, lo que pega el botón del medio, queda como estaba.
+
 En las terminales pega con `Ctrl+Shift+V`, que es lo que ahí funciona: se las
 reconoce por su `WM_CLASS`. Si tenés una que la lista de fábrica no conoce,
 `dictador window` te dice su clase, parado en esa ventana, y se la sumás:
@@ -606,6 +620,7 @@ on_release = "paste"       # paste | type | clipboard | keep_open
 restore_focus = true
 trailing_space = false     # también se tilda en la configuración
 strip_final_period = false
+keep_in_clipboard = true   # false = el portapapeles vuelve a lo que tenías
 
 [overlay]
 enabled = true

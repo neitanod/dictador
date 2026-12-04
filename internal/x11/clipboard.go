@@ -25,6 +25,8 @@ type Clipboard struct {
 	text      xproto.Atom
 	timestamp xproto.Atom
 	timeProp  xproto.Atom
+	selProp   xproto.Atom
+	incr      xproto.Atom
 
 	mu    sync.RWMutex
 	value string
@@ -33,6 +35,15 @@ type Clipboard struct {
 	// times trae la hora del servidor, que es la única que sirve para tomar la
 	// selección (ver serverTime).
 	times chan xproto.Timestamp
+
+	// notify trae la respuesta del dueño del portapapeles cuando le pedimos lo
+	// que tiene copiado (ver Snapshot).
+	notify chan xproto.SelectionNotifyEvent
+	// served cuenta las veces que una app se llevó el texto, y sets las veces
+	// que lo cambiamos: con los dos se sabe cuándo ya se pegó y si el
+	// portapapeles sigue siendo el de ese pegado (ver GiveBack).
+	served uint64
+	sets   uint64
 
 	done chan struct{}
 	once sync.Once
@@ -46,9 +57,10 @@ func NewClipboard() (*Clipboard, error) {
 		return nil, err
 	}
 	cb := &Clipboard{
-		conn:  conn,
-		done:  make(chan struct{}),
-		times: make(chan xproto.Timestamp, 4),
+		conn:   conn,
+		done:   make(chan struct{}),
+		times:  make(chan xproto.Timestamp, 4),
+		notify: make(chan xproto.SelectionNotifyEvent, 4),
 	}
 
 	win, err := xproto.NewWindowId(conn.X)
@@ -79,6 +91,8 @@ func NewClipboard() (*Clipboard, error) {
 		{"TEXT", &cb.text},
 		{"TIMESTAMP", &cb.timestamp},
 		{"DICTADOR_TIMESTAMP", &cb.timeProp},
+		{"DICTADOR_SELECTION", &cb.selProp},
+		{"INCR", &cb.incr},
 	} {
 		atom, err := conn.Atom(pair.name)
 		if err != nil {
@@ -126,13 +140,26 @@ func (cb *Clipboard) serverTime() xproto.Timestamp {
 
 // Set copia el texto y toma la propiedad de las dos selecciones.
 func (cb *Clipboard) Set(text string) error {
+	return cb.own(text, cb.clipboard, cb.primary)
+}
+
+// SetClipboard copia el texto sólo en CLIPBOARD, que es el que usa Ctrl+V.
+//
+// Es la copia de un pegado prestado: PRIMARY —lo que pega el botón del medio—
+// no se toca, porque de ahí no hay nada que devolver después.
+func (cb *Clipboard) SetClipboard(text string) error {
+	return cb.own(text, cb.clipboard)
+}
+
+func (cb *Clipboard) own(text string, selections ...xproto.Atom) error {
 	now := cb.serverTime()
 	cb.mu.Lock()
 	cb.value = text
 	cb.when = now
+	cb.sets++
 	cb.mu.Unlock()
 
-	for _, sel := range []xproto.Atom{cb.clipboard, cb.primary} {
+	for _, sel := range selections {
 		if err := xproto.SetSelectionOwnerChecked(cb.conn.X, cb.window, sel, now).Check(); err != nil {
 			return err
 		}
@@ -188,6 +215,11 @@ func (cb *Clipboard) serve() {
 		switch ev := event.(type) {
 		case xproto.SelectionRequestEvent:
 			cb.answer(ev)
+		case xproto.SelectionNotifyEvent:
+			select {
+			case cb.notify <- ev:
+			default:
+			}
 		case xproto.PropertyNotifyEvent:
 			if ev.Atom == cb.timeProp {
 				select {
@@ -226,8 +258,10 @@ func (cb *Clipboard) answer(req xproto.SelectionRequestEvent) {
 		ok = cb.setProperty(req.Requestor, property, xproto.AtomInteger, 32, data) == nil
 	case cb.utf8, cb.text:
 		ok = cb.setProperty(req.Requestor, property, cb.utf8, 8, []byte(value)) == nil
+		cb.markServed()
 	case xproto.AtomString:
 		ok = cb.setProperty(req.Requestor, property, xproto.AtomString, 8, []byte(value)) == nil
+		cb.markServed()
 	default:
 		ok = false
 	}

@@ -154,6 +154,15 @@ type clipboard interface {
 	Close()
 }
 
+// lender es el portapapeles que se puede prestar: guardar lo que había,
+// pegar, y devolverlo. Va aparte de clipboard porque sólo lo usa el pegado con
+// keep_in_clipboard apagado.
+type lender interface {
+	Snapshot() x11.Snapshot
+	SetClipboard(text string) error
+	GiveBack(x11.Snapshot)
+}
+
 // preview es un dictado traducido esperando el visto bueno.
 type preview struct {
 	plan     commands.Plan
@@ -522,6 +531,7 @@ func (d *Daemon) applySettings(values webconfig.Values) {
 	d.cfg.Commands.Enabled = values.Commands
 	d.cfg.Commands.Replacements = values.Replacements
 	d.cfg.Action.TrailingSpace = values.TrailingSpace
+	d.cfg.Action.KeepInClipboard = values.KeepInClipboard
 	d.cfg.Translate.Enabled = values.Translate
 	d.cfg.Translate.Mode = values.TranslateMode
 	d.cfg.Translate.Sticky = values.TranslateSticky
@@ -1128,14 +1138,34 @@ func (d *Daemon) paste(plan commands.Plan, action string) error {
 		}
 		return nil
 	default:
+		// Sin dejar el dictado en el portapapeles, el portapapeles se presta:
+		// se guarda lo que había y se devuelve cuando la app ya pegó. Si lo
+		// que había no se puede guardar —una imagen copiada—, se teclea el
+		// dictado en vez de pegarlo, que es la única forma de no perderla.
+		set := d.clip.Set
+		var giveBack func()
+		if !d.cfg.Action.KeepInClipboard {
+			if loan, ok := d.clip.(lender); ok {
+				before := loan.Snapshot()
+				if !before.Readable {
+					d.log("el portapapeles tiene algo que no es texto: tecleo el dictado para no pisarlo")
+					return d.paste(plan, "type")
+				}
+				set = loan.SetClipboard
+				giveBack = func() { go loan.GiveBack(before) }
+			}
+		}
 		focused := false
 		combo := "ctrl+v"
 		if x11.IsTerminalWith(d.target.Class, d.cfg.Action.TerminalClasses) {
 			combo = "ctrl+shift+v"
 		}
+		if giveBack != nil {
+			defer giveBack()
+		}
 		for i, step := range plan.Steps {
 			if step.Text != "" {
-				if err := d.clip.Set(step.Text); err != nil {
+				if err := set(step.Text); err != nil {
 					return err
 				}
 			}

@@ -377,6 +377,17 @@
           que poner el espacio a mano entre uno y otro.
         </p>
       </label>
+      <label class="engine">
+        <div class="row">
+          <input type="checkbox" id="keepClipboard" {{if .KeepInClipboard}}checked{{end}}>
+          <strong>Dejar el dictado en el portapapeles</strong>
+        </div>
+        <p class="hint" id="keepClipboardHint">
+          Prendido, después de pegar el dictado queda copiado y lo podés volver
+          a pegar con Ctrl+V. Apagado, el portapapeles vuelve a tener lo que
+          tenías copiado antes de dictar.
+        </p>
+      </label>
     </fieldset>
 
     <footer>
@@ -927,6 +938,7 @@
         position: document.getElementById('position').value,
         commands: document.getElementById('commands').checked,
         trailing_space: document.getElementById('trailing').checked,
+        keep_in_clipboard: document.getElementById('keepClipboard').checked,
         translate: translateOn.checked,
         translate_mode: document.getElementById('translateWeb').checked ? 'web' : 'api',
         translate_sticky: document.getElementById('translateSticky').checked,

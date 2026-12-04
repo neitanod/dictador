@@ -252,6 +252,96 @@ else
 fi
 kill "$RECEIVER_PID" 2>/dev/null
 
+# ---- las teclas tocadas mientras hablás ----------------------------------
+#
+# Con la tecla del dictado apretada, la flecha arriba pone la mayúscula y el
+# punto se mete donde ibas. El stub no da texto en vivo, así que el punto se
+# ubica por el reloj: tocado al final de la toma, cae al final del texto. Y la
+# ventana de atrás no tiene que recibir ninguna de las dos teclas.
+say ""
+say "y las teclas tocadas mientras hablás"
+
+kill "$DAEMON_PID" 2>/dev/null
+wait "$DAEMON_PID" 2>/dev/null
+kill "$STUB_PID" 2>/dev/null
+wait "$STUB_PID" 2>/dev/null
+
+python3 "$ROOT/tests/stub-whisper-server.py" "$PORT" "$EXPECTED" &
+STUB_PID=$!
+sleep 0.5
+
+DISPLAY="$DISPLAY_NUM" "$WORK/receiver" --editor "$WORK/teclas.txt" dictador-receiver \
+	> "$WORK/receiver4.log" 2>&1 &
+RECEIVER_PID=$!
+sleep 1
+
+DISPLAY="$DISPLAY_NUM" "$WORK/dictador" run -v > "$WORK/daemon5.log" 2>&1 &
+DAEMON_PID=$!
+sleep 2
+
+# La toma es corta a propósito: el receiver da por terminado el pegado 1,5 s
+# después de la última tecla que le llega, y la flecha y el punto no le llegan.
+DISPLAY="$DISPLAY_NUM" xdotool keydown F9
+sleep 0.3
+DISPLAY="$DISPLAY_NUM" xdotool key Up
+sleep 0.6
+DISPLAY="$DISPLAY_NUM" xdotool key period
+sleep 0.05
+DISPLAY="$DISPLAY_NUM" xdotool keyup F9
+sleep 5
+
+WANT_KEYS="Hola mundo del dictador."
+GOT_KEYS="$(cat "$WORK/teclas.txt" 2>/dev/null)"
+if [[ "$GOT_KEYS" == "$WANT_KEYS" ]]; then
+	ok "la flecha y el punto quedaron en el texto, y no llegaron sueltos a la ventana"
+else
+	bad "la ventana quedó con «$GOT_KEYS», esperaba «$WANT_KEYS»"
+	sed 's/^/    receiver: /' "$WORK/receiver4.log"
+	sed 's/^/    daemon: /' "$WORK/daemon5.log"
+fi
+kill "$RECEIVER_PID" 2>/dev/null
+
+# ---- el portapapeles prestado ----------------------------------------------
+#
+# Con keep_in_clipboard apagado el dictado se pega igual, y después el
+# portapapeles vuelve a tener lo que estaba copiado antes de dictar.
+say ""
+say "y el portapapeles prestado"
+
+kill "$DAEMON_PID" 2>/dev/null
+wait "$DAEMON_PID" 2>/dev/null
+sed -i 's/^on_release = "paste"$/on_release = "paste"\nkeep_in_clipboard = false/' \
+	"$XDG_CONFIG_HOME/dictador/config.toml"
+
+printf 'lo que tenías copiado' | DISPLAY="$DISPLAY_NUM" xclip -selection clipboard
+sleep 0.3
+
+DISPLAY="$DISPLAY_NUM" "$WORK/receiver" "$WORK/prestado.txt" dictador-receiver \
+	> "$WORK/receiver5.log" 2>&1 &
+RECEIVER_PID=$!
+sleep 1
+
+DISPLAY="$DISPLAY_NUM" "$WORK/dictador" run -v > "$WORK/daemon6.log" 2>&1 &
+DAEMON_PID=$!
+sleep 2
+
+DISPLAY="$DISPLAY_NUM" xdotool keydown F9
+sleep 1.2
+DISPLAY="$DISPLAY_NUM" xdotool keyup F9
+sleep 5
+
+if [[ "$(cat "$WORK/prestado.txt" 2>/dev/null)" == "$EXPECTED" ]]; then
+	ok "el dictado se pegó con el portapapeles prestado"
+else
+	bad "la ventana recibió «$(cat "$WORK/prestado.txt" 2>/dev/null)»"
+	sed 's/^/    receiver: /' "$WORK/receiver5.log"
+	sed 's/^/    daemon: /' "$WORK/daemon6.log"
+fi
+BACK="$(DISPLAY="$DISPLAY_NUM" xclip -selection clipboard -o 2>/dev/null)"
+[[ "$BACK" == "lo que tenías copiado" ]] && ok "y el portapapeles volvió a lo de antes" ||
+	bad "el portapapeles quedó con «$BACK»"
+kill "$RECEIVER_PID" 2>/dev/null
+
 # ---- pararlo desde afuera -------------------------------------------------
 #
 # El daemon que quedó andando es el conejillo: sin ventana propia y sin la

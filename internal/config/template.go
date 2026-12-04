@@ -45,6 +45,7 @@ on_release = "paste"       # paste | type | clipboard | keep_open
 restore_focus = true
 trailing_space = false     # un espacio atrás del texto, para dictar de a bloques
 strip_final_period = false
+keep_in_clipboard = true   # false = después de pegar, el portapapeles vuelve a lo que tenías
 # Las terminales pegan con Ctrl+Shift+V y el resto con Ctrl+V. Si tenés una que
 # la lista de fábrica no conoce, sumá acá su clase de ventana: la dice
 # "dictador window", parado en esa ventana.

@@ -50,6 +50,8 @@ type Values struct {
 	Position       string `json:"position"`
 	Commands       bool   `json:"commands"`
 	TrailingSpace  bool   `json:"trailing_space"`
+	// KeepInClipboard deja el dictado en el portapapeles después de pegarlo.
+	KeepInClipboard bool `json:"keep_in_clipboard"`
 	// Replacements son los comandos hablados que el usuario cambió, agregó o
 	// apagó, indexados por la frase tal como la dice.
 	Replacements map[string]string `json:"replacements"`
@@ -376,6 +378,7 @@ type view struct {
 	Commands        bool
 	CommandCount    int
 	TrailingSpace   bool
+	KeepInClipboard bool
 	Translate       bool
 	TranslateWeb    bool
 	TranslateSticky bool
@@ -411,6 +414,7 @@ func (s *Server) snapshot() view {
 		Commands:        cfg.Commands.Enabled,
 		CommandCount:    len(commands.List(commands.OptionsFrom(cfg))),
 		TrailingSpace:   cfg.Action.TrailingSpace,
+		KeepInClipboard: cfg.Action.KeepInClipboard,
 		Translate:       cfg.Translate.Enabled,
 		TranslateWeb:    !strings.EqualFold(strings.TrimSpace(cfg.Translate.Mode), "api"),
 		TranslateSticky: cfg.Translate.Sticky,
@@ -573,6 +577,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 		{Section: "overlay", Key: "position", Value: position},
 		{Section: "commands", Key: "enabled", Value: values.Commands},
 		{Section: "action", Key: "trailing_space", Value: values.TrailingSpace},
+		{Section: "action", Key: "keep_in_clipboard", Value: values.KeepInClipboard},
 		{Section: "translate", Key: "enabled", Value: values.Translate},
 		{Section: "translate", Key: "mode", Value: translateMode(values.TranslateMode)},
 		{Section: "translate", Key: "sticky", Value: values.TranslateSticky},
@@ -604,6 +609,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 	cfg.Overlay.Position = position
 	cfg.Commands.Enabled = values.Commands
 	cfg.Action.TrailingSpace = values.TrailingSpace
+	cfg.Action.KeepInClipboard = values.KeepInClipboard
 	cfg.Translate.Enabled = values.Translate
 	cfg.Translate.Mode = translateMode(values.TranslateMode)
 	cfg.Translate.Sticky = values.TranslateSticky
@@ -625,6 +631,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 		Position:        position,
 		Commands:        values.Commands,
 		TrailingSpace:   values.TrailingSpace,
+		KeepInClipboard: values.KeepInClipboard,
 		Replacements:    cfg.Commands.Replacements,
 		Translate:       values.Translate,
 		TranslateMode:   translateMode(values.TranslateMode),
@@ -710,6 +717,7 @@ func (s *Server) saveCommands(w http.ResponseWriter, r *http.Request) {
 		Position:        cfg.Overlay.Position,
 		Commands:        cfg.Commands.Enabled,
 		TrailingSpace:   cfg.Action.TrailingSpace,
+		KeepInClipboard: cfg.Action.KeepInClipboard,
 		Replacements:    replacements,
 		Translate:       cfg.Translate.Enabled,
 		TranslateMode:   cfg.Translate.Mode,

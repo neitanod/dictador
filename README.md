@@ -121,6 +121,20 @@ dictador config set hotkey.cancel_on_other_key false
 | `clipboard` | leaves it on the clipboard and nothing else |
 | `keep_open` | copies it and keeps the window up so you can read it |
 
+Pasting means copying and sending `Ctrl+V`, so out of the box the dictation
+also stays on the clipboard. If you'd rather it didn't overwrite what you had
+copied, untick the clipboard checkbox in the settings page, or:
+
+```bash
+dictador config set action.keep_in_clipboard false
+```
+
+Then the clipboard is borrowed: dictador saves what was there, pastes, and once
+the window has taken the text it puts the old content back. If what you had
+copied isn't text —an image, say— there's no way to save it, so the dictation
+is typed out character by character instead of pasted, to keep it from being
+lost. `PRIMARY`, what the middle button pastes, is left alone.
+
 In terminals it pastes with `Ctrl+Shift+V`, which is what works there; they're
 recognized by their `WM_CLASS`. If yours is one the built-in list doesn't know,
 `dictador window` tells you its class while you stand in that window, and you
@@ -612,6 +626,7 @@ on_release = "paste"       # paste | type | clipboard | keep_open
 restore_focus = true
 trailing_space = false     # also a checkbox in the settings page
 strip_final_period = false
+keep_in_clipboard = true   # false = the clipboard goes back to what you had
 
 [overlay]
 enabled = true

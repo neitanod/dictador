@@ -432,3 +432,38 @@ func get(t *testing.T, url string) string {
 	}
 	return string(body)
 }
+
+func TestLaPáginaOfreceNoDejarElDictadoEnElPortapapeles(t *testing.T) {
+	cfg := config.Defaults()
+	server := newServer(t, cfg)
+	body := get(t, server.URL())
+	if !strings.Contains(body, "Dejar el dictado en el portapapeles") {
+		t.Error("la página no ofrece el interruptor del portapapeles")
+	}
+	if !strings.Contains(body, `id="keepClipboard" checked`) {
+		t.Error("de fábrica el dictado queda en el portapapeles y el checkbox no lo muestra")
+	}
+
+	answer, err := http.Post(server.URL()+"save", "application/json",
+		strings.NewReader(`{"engine":"whisper","commands":true,"keep_in_clipboard":false,
+			"screen":"mouse","position":"bottom-center"}`))
+	if err != nil {
+		t.Fatalf("no pude guardar: %v", err)
+	}
+	answer.Body.Close()
+	select {
+	case values := <-server.Saved():
+		if values.KeepInClipboard {
+			t.Error("el daemon no se enteró de que se apagó")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("nadie avisó que se guardó")
+	}
+	raw, err := os.ReadFile(config.ConfigPath())
+	if err != nil {
+		t.Fatalf("no se escribió el config: %v", err)
+	}
+	if !strings.Contains(string(raw), "keep_in_clipboard = false") {
+		t.Errorf("el archivo no apagó el portapapeles:\n%s", raw)
+	}
+}

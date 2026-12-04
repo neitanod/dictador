@@ -71,6 +71,9 @@ type Action struct {
 	RestoreFocus     bool   `toml:"restore_focus"`
 	TrailingSpace    bool   `toml:"trailing_space"`
 	StripFinalPeriod bool   `toml:"strip_final_period"`
+	// KeepInClipboard deja el dictado en el portapapeles después de pegarlo.
+	// Apagado, lo que tenías copiado antes de dictar sigue ahí.
+	KeepInClipboard bool `toml:"keep_in_clipboard"`
 	// TerminalClasses suma ventanas a las que se les pega con Ctrl+Shift+V, por
 	// si tenés una terminal que la lista de fábrica no conoce.
 	TerminalClasses []string `toml:"terminal_classes"`
@@ -188,8 +191,9 @@ func Defaults() Config {
 			WhisperServerURL:    "http://127.0.0.1:8080",
 		},
 		Action: Action{
-			OnRelease:    "paste",
-			RestoreFocus: true,
+			OnRelease:       "paste",
+			RestoreFocus:    true,
+			KeepInClipboard: true,
 		},
 		Commands: Commands{
 			Enabled: true,
